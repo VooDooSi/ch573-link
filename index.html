@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nothing is loaded and nothing can be sent anywhere: the keys stay in this browser. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>ch573-link</title>
+<style>
+:root {
+	color-scheme: light dark;
+	--page: #f4f5f5; --card: #ffffff; --raised: #eceeee; --line: #17191a1f; --line-strong: #17191a59;
+	--text: #17191a; --second: #4d5254; --muted: #686e70;
+	--copper: #9c4d14; --on-copper: #ffffff; --bad: #b3261e;
+	--ui: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
+	--mono: "Cascadia Mono", ui-monospace, "Roboto Mono", Consolas, monospace;
+	--ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--page: #131415; --card: #191b1c; --raised: #242728; --line: #e9ebeb1f; --line-strong: #e9ebeb59;
+		--text: #e9ebeb; --second: #a6abac; --muted: #8b9192;
+		--copper: #e2985f; --on-copper: #1c1006; --bad: #f0837b;
+	}
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { min-height: 100vh; display: flex; flex-direction: column; background: var(--page); color: var(--text); font: 400 15px/22px var(--ui); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; width: 100%; max-width: 752px; margin: 0 auto; padding: 24px 16px 0; }
+h1 { font-size: 20px; line-height: 24px; font-weight: 500; margin-right: auto; }
+h2 { font-size: 18px; line-height: 24px; font-weight: 500; }
+#online { display: flex; align-items: center; gap: 8px; }
+main { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 32px 16px; width: 100%; max-width: 752px; margin: 0 auto; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+input:not([type=file]) { height: 40px; min-width: 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--text); font: 14px/20px var(--mono); }
+input::placeholder { color: var(--muted); opacity: 1; }
+button { height: 40px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--text); font: 500 15px/20px var(--ui); white-space: nowrap; cursor: pointer; transition: background-color 140ms var(--ease), transform 140ms var(--ease); }
+button:hover { background: var(--raised); }
+button:active { transform: scale(0.98); }
+button.main { background: var(--copper); border-color: var(--copper); color: var(--on-copper); }
+button.main:hover { background: color-mix(in srgb, var(--copper) 88%, var(--text)); }
+button:disabled { background: var(--raised); border-color: transparent; color: var(--muted); cursor: default; transform: none; }
+:focus-visible, #drop:has(:focus-visible) { outline: 2px solid var(--copper); outline-offset: 2px; }
+
+#problem { width: 100%; max-width: 752px; margin: 0 auto; padding: 16px 16px 0; color: var(--bad); }
+
+#drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 136px; padding: 24px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--card); text-align: center; cursor: pointer; transition: background-color 140ms var(--ease), border-color 140ms var(--ease); }
+#drop:hover, .dragging #drop { background: var(--raised); }
+.dragging #drop { border-color: var(--copper); }
+#file { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+#caption { font-weight: 500; overflow-wrap: anywhere; }
+#size { color: var(--second); font-size: 14px; line-height: 20px; }
+progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--raised); }
+progress::-webkit-progress-bar { background: var(--raised); }
+progress::-webkit-progress-value { background: var(--copper); }
+.row { display: flex; align-items: center; gap: 16px; min-height: 44px; }
+#status { flex: 1; color: var(--second); }
+#status.bad { color: var(--bad); }
+
+.bar { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.bar h2 { margin-right: auto; }
+#console { flex: 1; min-height: 0; }
+#log { flex: 1 1 280px; min-height: 280px; max-height: 60vh; overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font: 13px/20px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+#log:empty::before { content: attr(data-empty); color: var(--muted); }
+#log .note { color: var(--muted); }
+#say { display: flex; gap: 8px; }
+#line { flex: 1; }
+
+@media (max-width: 560px) {
+	.row { flex-direction: column; align-items: stretch; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+	<h1>ch573-link</h1>
+	<button class="main" id="connect">Connect</button>
+	<div id="online" hidden>
+		<span id="name"></span>
+		<button id="disconnect">Disconnect</button>
+	</div>
+</header>
+<p id="problem" role="alert" hidden></p>
+<main>
+	<section aria-label="Programmer firmware">
+		<label id="drop">
+			<input id="file" type="file" accept=".bin" aria-label="Firmware file, main.bin">
+			<span id="caption"></span>
+			<span id="size"></span>
+		</label>
+		<progress id="progress" value="0" aria-label="Sent" hidden></progress>
+		<div class="row">
+			<p id="status" role="status"></p>
+			<button class="main" id="update" disabled>Update the programmer</button>
+		</div>
+	</section>
+	<section id="console" aria-label="Target console">
+		<div class="bar">
+			<h2>Console</h2>
+			<button id="clear">Clear</button>
+			<button id="listen" disabled>Start</button>
+		</div>
+		<div id="log" role="log" tabindex="0" aria-label="Output of the target" data-empty="printf of the chip on SWIO appears here. Starting the console does not reset it."></div>
+		<form id="say">
+			<input id="line" autocomplete="off" spellcheck="false" aria-label="Text for the target" placeholder="Send a line" disabled>
+			<button id="send" disabled>Send</button>
+		</form>
+	</section>
+</main>
+
+<script>
+"use strict";
+// The link, the update and the console, without the page: tests/test_web.mjs runs this part with a programmer of its own.
+const uuid = n => `5179000${n}-6e25-4c0e-9d5f-573c5b7a0573`;
+const SECTOR = 4096;
+const APP_MAX = 55 * SECTOR; // common/flash.h
+const PART = 224; // with its headers in two packets
+const KINDS = ["ch573-link firmware: programmer", "ch573-link firmware: dongle"]; // common/ota.c wants both
+
+const LOST = "The connection to the programmer was lost.";
+
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+const little = (value, size) => Uint8Array.from({ length: size }, (_, i) => value >>> (8 * i));
+
+function join(...parts) {
+	const all = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+	let at = 0;
+	for (const part of parts) { all.set(part, at); at += part.length; }
+	return all;
+}
+
+const hmacKey = raw => crypto.subtle.importKey("raw", new Uint8Array(raw), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+async function hmac(key, letter, ...parts) {
+	return new Uint8Array(await crypto.subtle.sign("HMAC", key, join([letter.charCodeAt(0)], ...parts)));
+}
+const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
+
+// The other half of firmware/ble.c and common/secure.c, like ble_bridge.py.
+class Link {
+	constructor(device, key, name = device.name) {
+		this.device = device;
+		this.key = key;
+		this.name = name;
+		this.count = 0;
+		this.packet = 20;
+		this.lost = () => this.close();
+		this.ended = new Promise(done => { this.end = done; });
+	}
+
+	async connect(greet) {
+		const { gatt } = this.device;
+		const timer = setTimeout(() => gatt.disconnect(), 15000);
+		this.device.addEventListener("gattserverdisconnected", this.lost);
+		try {
+			const service = await (await gatt.connect()).getPrimaryService(uuid(1));
+			this.commands = await service.getCharacteristic(uuid(2));
+			const replies = await service.getCharacteristic(uuid(3));
+			replies.addEventListener("characteristicvaluechanged", event => this.receive(event.target.value));
+			await replies.startNotifications();
+			await greet(); // the programmer drops a host that is not done with it in 5 s
+		} catch (error) {
+			this.close();
+			throw error;
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+
+	open() {
+		return this.connect(async () => {
+			const nonce = crypto.getRandomValues(new Uint8Array(16));
+			const reply = await this.exchange(join([0xff], nonce));
+			if (reply.length === 1) throw new Error("This programmer has no key.");
+			const both = join(nonce, reply.slice(1, 17)), key = await hmacKey(this.key);
+			if (!same((await hmac(key, "P", both)).slice(0, 16), reply.slice(17))) throw new Error("This programmer has another key.");
+			this.session = await hmacKey(await hmac(key, "S", both));
+			await this.command([0xfe, 0xfd, 0]);
+		});
+	}
+
+	// firmware/pair.h: the name and the key of the programmer, or null when it is not open for pairing.
+	async pair() {
+		const own = await crypto.subtle.generateKey({ name: "X25519" }, false, ["deriveBits"]);
+		const mine = new Uint8Array(await crypto.subtle.exportKey("raw", own.publicKey));
+		let given = null;
+		await this.connect(async () => {
+			const reply = await this.exchange(join([0xfd], mine, crypto.getRandomValues(new Uint8Array(16))));
+			if (reply.length === 1) return;
+			const theirs = reply.slice(1), point = await crypto.subtle.importKey("raw", theirs, { name: "X25519" }, false, []);
+			const secret = await hmacKey(await crypto.subtle.deriveBits({ name: "X25519", public: point }, own.privateKey, 256));
+			this.session = await hmacKey(await hmac(secret, "S", mine, theirs));
+			const answer = await this.command([0xfd]), mask = await hmac(secret, "K", mine, theirs);
+			given = { name: new TextDecoder().decode(answer.slice(0, 16)).replace(/\0+$/, ""), key: answer.slice(16, 32).map((byte, i) => byte ^ mask[i]) };
+		});
+		this.close();
+		return given;
+	}
+
+	close() {
+		if (this.closed) return;
+		this.device.removeEventListener("gattserverdisconnected", this.lost);
+		this.closed = true;
+		this.device.gatt.disconnect();
+		this.waiting?.reject(new Error(LOST));
+		this.end();
+	}
+
+	receive(view) {
+		if (!this.waiting) return;
+		const packet = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+		// The page cannot ask for the MTU. The firmware allows 127, and a longer packet than 20 shows that it was agreed on.
+		if (packet.length > 20) this.packet = 124;
+		this.received = join(this.received, packet);
+		if (this.received.length < 2) return;
+		const end = 2 + this.received[0] + 256 * this.received[1];
+		if (this.received.length >= end) this.waiting.resolve(this.received.slice(2, end));
+	}
+
+	async exchange(data) {
+		if (this.closed) throw new Error(LOST);
+		const frame = join(little(data.length, 2), data);
+		this.received = new Uint8Array();
+		let timer;
+		try {
+			return await new Promise((resolve, reject) => {
+				this.waiting = { resolve, reject };
+				timer = setTimeout(() => reject(new Error("The programmer does not answer.")), 10000);
+				(async () => {
+					for (let at = 0; at < frame.length; at += this.packet)
+						await this.commands.writeValueWithoutResponse(frame.slice(at, at + this.packet));
+				})().catch(reject);
+			});
+		} finally {
+			clearTimeout(timer);
+			this.waiting = null;
+		}
+	}
+
+	async command(data) {
+		try {
+			const count = little(this.count, 4);
+			const reply = await this.exchange(join((await hmac(this.session, "C", count, data)).slice(0, 8), data));
+			const answer = reply.slice(8);
+			if (!same((await hmac(this.session, "R", count, answer)).slice(0, 8), reply.slice(0, 8))) throw new Error("A reply was not from the programmer.");
+			this.count++;
+			return answer;
+		} catch (error) {
+			this.close(); // a late reply must not answer the next command
+			throw error;
+		}
+	}
+}
+
+// Asks for the key until somebody holds the button. The programmer ends the connection when it opens for pairing.
+async function pairing(device, hint) {
+	for (let failed = 0, end = Date.now() + 60000; Date.now() < end; await sleep(1000)) {
+		try {
+			const given = await new Link(device).pair();
+			if (given) return given;
+			failed = 0;
+			hint();
+		} catch (error) {
+			if (error.name === "NotSupportedError") throw new Error("This browser is too old for pairing. Update it.");
+			if (++failed < 3) continue;
+			throw error.message === LOST ? new Error("The programmer does not hand over its key. It needs firmware 1.2 or newer, over USB the first time.") : error;
+		}
+	}
+	throw new Error("Nobody held the button. Connect to try again.");
+}
+
+// An open link, with the stored key or a new one. keys: get(name) and set(name, key).
+async function reach(device, keys, hint) {
+	const key = keys.get(device.name);
+	for (let attempt = 0; key && attempt < 2; attempt++) {
+		const link = new Link(device, key);
+		try {
+			await link.open();
+			return link;
+		} catch (error) {
+			if (error instanceof DOMException) throw error; // out of range, not a matter of the key
+			if (error.message !== LOST) break;
+			await sleep(1000); // lost twice: it is open for pairing
+		}
+	}
+	const given = await pairing(device, hint);
+	keys.set(given.name, given.key);
+	await sleep(500); // it is advertised again only after the link has ended
+	const link = new Link(device, given.key, given.name);
+	await link.open();
+	return link;
+}
+
+// What the update sends: the image without its first sector, the boot stub, which stays.
+function appOf(image) {
+	const app = image.slice(SECTOR), padded = new Uint8Array(Math.ceil(app.length / 4) * 4).fill(0xff);
+	padded.set(app);
+	const text = new TextDecoder("latin1").decode(app);
+	if (!KINDS.every(kind => text.includes(kind))) throw new Error("This is not ch573-link firmware 1.1 or newer. Take firmware/main.bin.");
+	if (padded.length > APP_MAX) throw new Error("This file is too big for the programmer.");
+	return padded;
+}
+
+const REFUSED = ["", "wrong size", "a part is missing", "flash error", "the image arrived damaged", "this firmware is for the other kind of device"];
+
+// common/ota.h. The new firmware starts only after the last step, until then the old one stays.
+async function update(link, app, progress) {
+	async function step(number, ...data) {
+		const reply = await link.command(join([0xfe, 0xf0 + number], ...data));
+		if (reply.length !== 1) throw new Error("The firmware in the programmer cannot be updated over Bluetooth. Use USB.");
+		if (reply[0]) throw new Error(`The programmer refused the update: ${REFUSED[reply[0]] ?? "error " + reply[0]}.`);
+	}
+	await step(0, little(app.length, 4), new Uint8Array(await crypto.subtle.digest("SHA-256", app)));
+	for (let at = 0; at < app.length; at += PART) {
+		const part = app.slice(at, at + PART);
+		await step(1, little(at, 4), [part.length], part);
+		progress(at + part.length);
+	}
+	await step(2, new Uint8Array(5));
+}
+
+// The terminal of ch32fun over the debug registers DMDATA0 and 1, as "minichlink -X console" does it: the target is not reset.
+// typed: bytes for the target, taken from its front. Ends when running() is false.
+async function listen(link, typed, running, print) {
+	const attach = async () => (await link.command([0xfe, 0x0a, 0xfe, 0x0e, 0x2f, 0, 0, 0, 0]))[0] === 0; // 2f: no autoexec
+	async function poll() { // the programmer collects what there is, up to 250 bytes
+		const reply = await link.command([0xfe, 0x0d, 0, 0, 0, 0, 0, 0, 0, 0]);
+		return reply.length > 1 || reply[0] <= 7 ? reply.slice(1) : null;
+	}
+	async function type() { // that poll does not tell if the target took the input
+		const reply = await link.command([0x06, 0x08]); // read both registers
+		if (reply.length !== 10 || reply[0] > 127 || reply[5] > 127) return null;
+		if (!(reply[1] & 0x80)) return new Uint8Array(); // the target still works on the last ones
+		const count = (reply[1] & 0xf) - 4, text = join(reply.slice(2, 5), reply.slice(6, 10));
+		const input = typed.slice(0, 3);
+		await link.command([0x09, 0, 0, 0, 0, 0x07, 4 + input.length, input[0], input[1] ?? 0, input[2] ?? 0]);
+		typed.splice(0, input.length);
+		return count > 0 && count <= 7 ? text.slice(0, count) : new Uint8Array();
+	}
+	const silent = "The target does not answer. Check its supply, GND and SWIO.";
+	if (!await attach()) throw new Error(silent);
+	for (let failed = 0; running();) {
+		const text = await (typed.length ? type() : poll());
+		if (!text) { // one bad transfer, or the target was reset or lost its supply
+			if (++failed === 20) throw new Error(silent);
+			await sleep(50);
+			await attach();
+			continue;
+		}
+		failed = 0;
+		if (text.length) print(text);
+		else await sleep(20);
+	}
+}
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let link = null, app = null, busy = false, listening = null, typed = [];
+
+const kilobytes = bytes => (bytes / 1024).toFixed(1);
+function offer(name = "Drop main.bin here", size = "or click to choose it") {
+	$("caption").textContent = name;
+	$("size").textContent = size;
+	$("progress").hidden = true;
+}
+
+function say(text, bad = false) {
+	$("status").textContent = text;
+	$("status").classList.toggle("bad", bad);
+}
+
+function show() {
+	$("connect").hidden = !!link;
+	$("online").hidden = !link;
+	$("name").textContent = link?.name ?? "";
+	$("connect").disabled = busy || !navigator.bluetooth;
+	$("disconnect").disabled = $("file").disabled = busy;
+	$("update").disabled = busy || !link || !app;
+	$("listen").disabled = busy || !link;
+	$("listen").textContent = listening ? "Stop" : "Start";
+	$("line").disabled = $("send").disabled = !listening;
+}
+
+function adopt(opened) {
+	link = opened;
+	opened.ended.then(() => {
+		if (link !== opened) return;
+		link = null;
+		if (!busy) say("Disconnected from the programmer.");
+		show();
+	});
+}
+
+async function work(job) {
+	busy = true;
+	show();
+	try {
+		await job();
+	} catch (error) {
+		if (error.name !== "NotFoundError") say(error.message, true); // that one: the list of devices was closed
+	} finally {
+		busy = false;
+		show();
+	}
+}
+
+const keys = {
+	get: name => JSON.parse(localStorage.getItem("ch573-link " + name)),
+	set: (name, key) => localStorage.setItem("ch573-link " + name, JSON.stringify([...key])),
+};
+$("connect").addEventListener("click", () => work(async () => {
+	const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [uuid(1)] }] });
+	say("Connecting to the programmer.");
+	adopt(await reach(device, keys, () => say("Hold the button on the programmer for 2 seconds. This is needed only once.")));
+	say(app ? "Connected. Ready to update." : "Connected.");
+}));
+$("disconnect").addEventListener("click", () => link?.close());
+
+async function take(file) {
+	if (!file || busy) return;
+	try {
+		app = appOf(new Uint8Array(await file.arrayBuffer()));
+		offer(file.name, `${kilobytes(file.size)} kB`);
+		say(link ? "Ready to update. The key, name and role stay." : "File is ready. Connect to the programmer.");
+	} catch (error) {
+		app = null;
+		offer();
+		say(error.message, true);
+	}
+	show();
+}
+$("file").addEventListener("change", event => { take(event.target.files[0]); event.target.value = ""; });
+// The whole page takes the file: next to the field the browser would open it instead.
+addEventListener("dragover", event => { event.preventDefault(); document.body.classList.add("dragging"); });
+addEventListener("dragleave", event => { if (!event.relatedTarget) document.body.classList.remove("dragging"); });
+addEventListener("drop", event => { event.preventDefault(); document.body.classList.remove("dragging"); take(event.dataTransfer.files[0]); });
+
+$("update").addEventListener("click", () => work(async () => {
+	const { device, key, name } = link;
+	let sent = 0;
+	await stop();
+	say("Sending. Until all of it is there the old firmware stays.");
+	Object.assign($("progress"), { max: app.length, value: 0, hidden: false });
+	try {
+		await update(link, app, bytes => {
+			sent = bytes;
+			$("progress").value = bytes;
+		});
+	} catch (error) {
+		const unclear = sent === app.length && link === null;
+		throw new Error(error.message + (unclear ? " This was the last step, so either firmware may run now. Connect and update again." : " The old firmware stays."));
+	}
+	link?.close();
+	say("Sent and checked. The programmer restarts with the new firmware.");
+	for (let attempt = 0; attempt < 5; attempt++) {
+		await sleep(5000); // the stub copies the image first
+		const next = new Link(device, key, name);
+		try {
+			await next.open();
+		} catch { continue; }
+		adopt(next);
+		return say("Updated. The programmer answers with the new firmware.");
+	}
+	throw new Error("The programmer took the update but does not answer. Turn its power off and on and connect again. If that does not help, flash it over USB with BOOT.");
+}));
+
+const log = $("log");
+function print(text, note = false) {
+	const follow = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+	const node = document.createElement("span");
+	if (note) node.className = "note";
+	node.textContent = text;
+	log.append(node);
+	while (log.childNodes.length > 5000) log.firstChild.remove();
+	if (follow) log.scrollTop = log.scrollHeight;
+}
+async function stop() {
+	const ending = listening;
+	if (!ending) return;
+	ending.stop = true;
+	await ending.done;
+}
+$("listen").addEventListener("click", () => {
+	if (listening) return stop();
+	const mine = listening = { stop: false }, text = new TextDecoder();
+	typed = [];
+	mine.done = listen(link, typed, () => !mine.stop, bytes => print(text.decode(bytes, { stream: true }).replaceAll("\r", "")))
+		.catch(error => print(`\n${error.message}\n`, true))
+		.finally(() => { listening = null; show(); });
+	show();
+	$("line").focus();
+});
+$("clear").addEventListener("click", () => log.replaceChildren());
+$("say").addEventListener("submit", event => {
+	event.preventDefault();
+	typed.push(...new TextEncoder().encode($("line").value + "\n"));
+	$("line").value = "";
+});
+
+offer();
+if (!navigator.bluetooth) {
+	$("problem").hidden = false;
+	$("problem").textContent = isSecureContext
+		? "This browser has no Web Bluetooth. Use Chrome or Edge on a computer, or Chrome on Android."
+		: "Web Bluetooth works only over https, from localhost, or with this page opened as a file.";
+}
+show();
+</script>
+</body>
+</html>
