@@ -9,106 +9,116 @@
 <style>
 :root {
 	color-scheme: light dark;
-	--page: #f4f5f5; --card: #ffffff; --raised: #eceeee; --line: #17191a1f; --line-strong: #17191a59;
-	--text: #17191a; --second: #4d5254; --muted: #686e70;
-	--copper: #9c4d14; --on-copper: #ffffff; --bad: #b3261e;
+	--page: #ffffff; --raised: #f0f1f1; --line: #c9cccc; --text: #151717; --second: #4b5051; --muted: #696f70;
+	--mark: #0a6b3c; --bad: #b3261e;
 	--ui: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
 	--mono: "Cascadia Mono", ui-monospace, "Roboto Mono", Consolas, monospace;
-	--ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (prefers-color-scheme: dark) {
 	:root {
-		--page: #131415; --card: #191b1c; --raised: #242728; --line: #e9ebeb1f; --line-strong: #e9ebeb59;
-		--text: #e9ebeb; --second: #a6abac; --muted: #8b9192;
-		--copper: #e2985f; --on-copper: #1c1006; --bad: #f0837b;
+		--page: #121313; --raised: #202222; --line: #3a3d3d; --text: #e8eaea; --second: #a9aeae; --muted: #8a9090;
+		--mark: #58b987; --bad: #f0837b;
 	}
 }
-* { box-sizing: border-box; margin: 0; }
+* { box-sizing: border-box; margin: 0; border-radius: 0; }
 [hidden] { display: none !important; }
-body { min-height: 100vh; display: flex; flex-direction: column; background: var(--page); color: var(--text); font: 400 15px/22px var(--ui); }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; width: 100%; max-width: 752px; margin: 0 auto; padding: 24px 16px 0; }
-h1 { font-size: 20px; line-height: 24px; font-weight: 500; margin-right: auto; }
-h2 { font-size: 18px; line-height: 24px; font-weight: 500; }
-#online { display: flex; align-items: center; gap: 8px; }
-main { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 32px 16px; width: 100%; max-width: 752px; margin: 0 auto; }
-section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--page); color: var(--text); font: 400 15px/20px var(--ui); }
+h1, h2 { font-size: 15px; line-height: 20px; font-weight: 500; }
+h2 { color: var(--second); }
 
-input:not([type=file]) { height: 40px; min-width: 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--text); font: 14px/20px var(--mono); }
-input::placeholder { color: var(--muted); opacity: 1; }
-button { height: 40px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--card); color: var(--text); font: 500 15px/20px var(--ui); white-space: nowrap; cursor: pointer; transition: background-color 140ms var(--ease), transform 140ms var(--ease); }
+/* Rows from edge to edge, with lines between them: name, content, actions */
+.row { display: grid; grid-template-columns: 144px minmax(0, 1fr) auto; align-items: stretch; border-bottom: 1px solid var(--line); }
+.row > h1, .row > h2 { align-self: center; padding-left: 16px; }
+.actions { display: flex; flex-wrap: wrap; }
+#status { align-self: center; padding: 12px 16px; color: var(--second); }
+#status.bad, #problem { color: var(--bad); }
+#problem { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+
+button { min-height: 44px; padding: 0 16px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--text); font: 500 15px/20px var(--ui); white-space: nowrap; cursor: pointer; transition: background-color 120ms ease-out; }
 button:hover { background: var(--raised); }
-button:active { transform: scale(0.98); }
-button.main { background: var(--copper); border-color: var(--copper); color: var(--on-copper); }
-button.main:hover { background: color-mix(in srgb, var(--copper) 88%, var(--text)); }
-button:disabled { background: var(--raised); border-color: transparent; color: var(--muted); cursor: default; transform: none; }
-:focus-visible, #drop:has(:focus-visible) { outline: 2px solid var(--copper); outline-offset: 2px; }
+button:active { background: var(--line); }
+button.main { background: var(--text); color: var(--page); }
+button.main:hover { background: var(--second); }
+button:disabled { background: none; color: var(--muted); cursor: default; }
+#connect, #disconnect, #update { width: 184px; }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
 
-#problem { width: 100%; max-width: 752px; margin: 0 auto; padding: 16px 16px 0; color: var(--bad); }
-
-#drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 136px; padding: 24px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--card); text-align: center; cursor: pointer; transition: background-color 140ms var(--ease), border-color 140ms var(--ease); }
-#drop:hover, .dragging #drop { background: var(--raised); }
-.dragging #drop { border-color: var(--copper); }
+#drop { position: relative; display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; min-height: 72px; padding: 12px 16px; cursor: pointer; }
+#drop:hover { background: var(--raised); }
+.dragging #drop { background: var(--raised); box-shadow: inset 0 0 0 2px var(--mark); }
+#drop:has(:focus-visible) { outline: 2px solid var(--mark); outline-offset: -2px; }
 #file { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 #caption { font-weight: 500; overflow-wrap: anywhere; }
-#size { color: var(--second); font-size: 14px; line-height: 20px; }
-progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--raised); }
+#size { color: var(--second); }
+progress { display: block; width: 100%; height: 4px; flex: none; appearance: none; border: 0; background: var(--raised); }
 progress::-webkit-progress-bar { background: var(--raised); }
-progress::-webkit-progress-value { background: var(--copper); }
-.row { display: flex; align-items: center; gap: 16px; min-height: 44px; }
-#status { flex: 1; color: var(--second); }
-#status.bad { color: var(--bad); }
+progress::-webkit-progress-value { background: var(--mark); }
 
-.bar { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-.bar h2 { margin-right: auto; }
-#console { flex: 1; min-height: 0; }
-#log { flex: 1 1 280px; min-height: 280px; max-height: 60vh; overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font: 13px/20px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+#target .actions { grid-column: 2 / 4; }
+#listen { width: 128px; }
+#listen.on { box-shadow: inset 0 -3px 0 var(--mark); }
+#clear { margin-left: auto; }
+#log { flex: 1 1 240px; min-height: 160px; overflow: auto; padding: 16px; font: 13px/20px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 #log:empty::before { content: attr(data-empty); color: var(--muted); }
-#log .note { color: var(--muted); }
-#say { display: flex; gap: 8px; }
-#line { flex: 1; }
+#log .note { color: var(--mark); }
+#log .note.bad { color: var(--bad); }
+#say { display: flex; border-top: 1px solid var(--line); }
+#line { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 0; background: none; color: var(--text); font: 14px/20px var(--mono); }
+#line::placeholder { color: var(--muted); opacity: 1; }
 
-@media (max-width: 560px) {
-	.row { flex-direction: column; align-items: stretch; }
+@media (max-width: 640px) {
+	.row { grid-template-columns: minmax(0, 1fr) auto; }
+	#programmer h2, #target h2 { grid-column: 1 / -1; padding-top: 12px; }
+	#status { grid-column: 1 / -1; grid-row: 2; padding-top: 0; }
+	#status:empty { display: none; }
+	h1 { min-height: 44px; line-height: 44px; }
+	#connect, #disconnect { width: auto; }
+	#programmer #drop, #update, #target .actions { grid-column: 1 / -1; width: 100%; }
+	#update { border-left: 0; border-top: 1px solid var(--line); }
+	#target .actions { margin-top: 8px; border-top: 1px solid var(--line); }
+	#target button { flex: 1 1 30%; width: auto; margin: 0; border-left: 0; box-shadow: 1px 1px 0 var(--line); }
+	#target #listen.on { box-shadow: 1px 1px 0 var(--line), inset 0 -3px 0 var(--mark); }
+	body { height: auto; min-height: 100dvh; }
+	#log { max-height: 60vh; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header>
+<header class="row">
 	<h1>ch573-link</h1>
-	<button class="main" id="connect">Connect</button>
-	<div id="online" hidden>
-		<span id="name"></span>
-		<button id="disconnect">Disconnect</button>
+	<p id="status" role="status"></p>
+	<div class="actions">
+		<button class="main" id="connect">Connect</button>
+		<button id="disconnect" hidden>Disconnect</button>
 	</div>
 </header>
 <p id="problem" role="alert" hidden></p>
-<main>
-	<section aria-label="Programmer firmware">
-		<label id="drop">
-			<input id="file" type="file" accept=".bin" aria-label="Firmware file, main.bin">
-			<span id="caption"></span>
-			<span id="size"></span>
-		</label>
-		<progress id="progress" value="0" aria-label="Sent" hidden></progress>
-		<div class="row">
-			<p id="status" role="status"></p>
-			<button class="main" id="update" disabled>Update the programmer</button>
-		</div>
-	</section>
-	<section id="console" aria-label="Target console">
-		<div class="bar">
-			<h2>Console</h2>
-			<button id="clear">Clear</button>
-			<button id="listen" disabled>Start</button>
-		</div>
-		<div id="log" role="log" tabindex="0" aria-label="Output of the target" data-empty="printf of the chip on SWIO appears here. Starting the console does not reset it."></div>
-		<form id="say">
-			<input id="line" autocomplete="off" spellcheck="false" aria-label="Text for the target" placeholder="Send a line" disabled>
-			<button id="send" disabled>Send</button>
-		</form>
-	</section>
-</main>
+<section class="row" id="programmer" aria-label="Programmer">
+	<h2 id="name">Programmer</h2>
+	<label id="drop">
+		<input id="file" type="file" accept=".bin" aria-label="Firmware of the programmer, main.bin">
+		<span id="caption"></span>
+		<span id="size"></span>
+	</label>
+	<button class="main" id="update" disabled>Update programmer</button>
+</section>
+<progress id="progress" value="0" aria-label="Sent" hidden></progress>
+<section class="row" id="target" aria-label="Target">
+	<h2>Target</h2>
+	<div class="actions">
+		<button id="listen" disabled>Start console</button>
+		<button data-act="reset" disabled>Reset</button>
+		<button data-act="halt" disabled>Halt</button>
+		<button data-act="resume" disabled>Resume</button>
+		<button data-act="info" disabled>Chip info</button>
+		<button id="clear">Clear</button>
+	</div>
+</section>
+<div id="log" role="log" tabindex="0" aria-label="Output of the target" data-empty="Output of the target. Starting the console does not reset it."></div>
+<form id="say">
+	<input id="line" autocomplete="off" spellcheck="false" aria-label="Text for the target" placeholder="Send a line" disabled>
+	<button id="send" disabled>Send</button>
+</form>
 
 <script>
 "use strict";
@@ -144,6 +154,7 @@ class Link {
 		this.key = key;
 		this.name = name;
 		this.count = 0;
+		this.queue = Promise.resolve();
 		this.packet = 20;
 		this.lost = () => this.close();
 		this.ended = new Promise(done => { this.end = done; });
@@ -238,7 +249,14 @@ class Link {
 		}
 	}
 
-	async command(data) {
+	// The console and the buttons share the link: one after the other.
+	command(data) {
+		const turn = this.queue.then(() => this.ask(data));
+		this.queue = turn.catch(() => {});
+		return turn;
+	}
+
+	async ask(data) {
 		try {
 			const count = little(this.count, 4);
 			const reply = await this.exchange(join((await hmac(this.session, "C", count, data)).slice(0, 8), data));
@@ -320,10 +338,43 @@ async function update(link, app, progress) {
 	await step(2, new Uint8Array(5));
 }
 
+const SILENT = "The target does not answer. Check its supply, GND and SWIO.";
+const ATTACH = [0xfe, 0x0a, 0xfe, 0x0e, 0x2f, 0, 0, 0, 0]; // forget the last target, look for one, no autoexec
+const write = (register, value) => [register - 1 << 1 | 1, ...little(value, 4)];
+const DMCONTROL = 0x10, READ_DMSTATUS = 0x20;
+const DEBUG_ON = [...write(0x7e, 0x5aa50400), ...write(0x7d, 0x5aa50400)]; // DMSHDWCFGR, DMCFGR
+const RESUME = [...DEBUG_ON, ...write(DMCONTROL, 0x40000001)];
+const HALT = write(DMCONTROL, 0x80000001);
+// DefaultHaltMode() of minichlink: -b, -A and -e
+const ACTS = {
+	reset: [...HALT, ...HALT, ...write(DMCONTROL, 0x80000003), ...write(DMCONTROL, 0x40000001)],
+	halt: [...DEBUG_ON, ...HALT, ...HALT, ...HALT],
+	resume: RESUME,
+	state: [],
+};
+
+// Each act is one command, so that a lost link cannot leave the target in the middle of it. Returns whether the target is halted.
+async function control(link, act) {
+	const reply = await link.command([...ATTACH, ...ACTS[act], 0xfe, 0x04, 0x20, 0x4e, READ_DMSTATUS]); // 20 ms
+	if (reply.length !== 6 || reply[0] || reply[1] > 127) throw new Error(SILENT);
+	return !!(reply[3] & 2); // allhalted
+}
+
+// The programmer halts the target to look at it and puts back what it used. A target that was running goes on.
+async function chipInfo(link) {
+	const halted = await control(link, "state");
+	const reply = await link.command([...ATTACH, 0xfe, 0x10, ...(halted ? [] : RESUME)]);
+	const code = reply[6] | (reply[7] & 0x7f) << 8, family = ["CH", "CH32L", "CH32M", "CH32V", "CH32X"][code >> 12];
+	if (reply.length !== 8 || reply[0] || reply[1] !== 0xce || !(code & 0xfff) || !family) throw new Error("The target is of an unknown kind.");
+	const id = [...reply.slice(2, 6)].reverse().map(byte => byte.toString(16).padStart(2, "0")).join("");
+	return `${family}${(code & 0xfff).toString(16).padStart(3, "0")}, ID ${id}, read protection ${reply[7] & 0x80 ? "on" : "off"}, ${halted ? "halted" : "running"}`
+		+ (code >> 8 === 5 ? ". Reset it: reading this changed its clock" : "");
+}
+
 // The terminal of ch32fun over the debug registers DMDATA0 and 1, as "minichlink -X console" does it: the target is not reset.
 // typed: bytes for the target, taken from its front. Ends when running() is false.
 async function listen(link, typed, running, print) {
-	const attach = async () => (await link.command([0xfe, 0x0a, 0xfe, 0x0e, 0x2f, 0, 0, 0, 0]))[0] === 0; // 2f: no autoexec
+	const attach = async () => (await link.command(ATTACH))[0] === 0;
 	async function poll() { // the programmer collects what there is, up to 250 bytes
 		const reply = await link.command([0xfe, 0x0d, 0, 0, 0, 0, 0, 0, 0, 0]);
 		return reply.length > 1 || reply[0] <= 7 ? reply.slice(1) : null;
@@ -338,12 +389,11 @@ async function listen(link, typed, running, print) {
 		typed.splice(0, input.length);
 		return count > 0 && count <= 7 ? text.slice(0, count) : new Uint8Array();
 	}
-	const silent = "The target does not answer. Check its supply, GND and SWIO.";
-	if (!await attach()) throw new Error(silent);
+	if (!await attach()) throw new Error(SILENT);
 	for (let failed = 0; running();) {
 		const text = await (typed.length ? type() : poll());
 		if (!text) { // one bad transfer, or the target was reset or lost its supply
-			if (++failed === 20) throw new Error(silent);
+			if (++failed === 20) throw new Error(SILENT);
 			await sleep(50);
 			await attach();
 			continue;
@@ -361,7 +411,7 @@ const $ = id => document.getElementById(id);
 let link = null, app = null, busy = false, listening = null, typed = [];
 
 const kilobytes = bytes => (bytes / 1024).toFixed(1);
-function offer(name = "Drop main.bin here", size = "or click to choose it") {
+function offer(name = "Drop main.bin here", size = "or choose a file") {
 	$("caption").textContent = name;
 	$("size").textContent = size;
 	$("progress").hidden = true;
@@ -374,13 +424,15 @@ function say(text, bad = false) {
 
 function show() {
 	$("connect").hidden = !!link;
-	$("online").hidden = !link;
-	$("name").textContent = link?.name ?? "";
+	$("disconnect").hidden = !link;
+	$("name").textContent = link?.name ?? "Programmer";
 	$("connect").disabled = busy || !navigator.bluetooth;
 	$("disconnect").disabled = $("file").disabled = busy;
 	$("update").disabled = busy || !link || !app;
 	$("listen").disabled = busy || !link;
-	$("listen").textContent = listening ? "Stop" : "Start";
+	$("listen").textContent = listening ? "Stop console" : "Start console";
+	$("listen").classList.toggle("on", !!listening);
+	for (const button of document.querySelectorAll("[data-act]")) button.disabled = busy || !link;
 	$("line").disabled = $("send").disabled = !listening;
 }
 
@@ -468,15 +520,33 @@ $("update").addEventListener("click", () => work(async () => {
 }));
 
 const log = $("log");
-function print(text, note = false) {
+function print(text, note = "") {
 	const follow = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
 	const node = document.createElement("span");
-	if (note) node.className = "note";
+	node.className = note;
 	node.textContent = text;
 	log.append(node);
 	while (log.childNodes.length > 5000) log.firstChild.remove();
 	if (follow) log.scrollTop = log.scrollHeight;
 }
+function tell(text, bad = false) { // on a line of its own
+	print((log.textContent && !log.textContent.endsWith("\n") ? "\n" : "") + text + "\n", bad ? "note bad" : "note");
+}
+const DONE = {
+	reset: halted => halted ? "Reset, but the target stays halted" : "Reset, the target runs",
+	halt: halted => halted ? "Halted until Resume or Reset" : "The target did not halt",
+	resume: halted => halted ? "The target stays halted" : "The target runs",
+};
+let acting = Promise.resolve(); // the next click waits until the last one is done
+for (const button of document.querySelectorAll("[data-act]")) button.addEventListener("click", () => acting = acting.then(async () => {
+	const { act } = button.dataset;
+	if (!link) return;
+	try {
+		tell(act === "info" ? await chipInfo(link) : DONE[act](await control(link, act)));
+	} catch (error) {
+		tell(error.message, true);
+	}
+}));
 async function stop() {
 	const ending = listening;
 	if (!ending) return;
@@ -488,7 +558,7 @@ $("listen").addEventListener("click", () => {
 	const mine = listening = { stop: false }, text = new TextDecoder();
 	typed = [];
 	mine.done = listen(link, typed, () => !mine.stop, bytes => print(text.decode(bytes, { stream: true }).replaceAll("\r", "")))
-		.catch(error => print(`\n${error.message}\n`, true))
+		.catch(error => tell(error.message, true))
 		.finally(() => { listening = null; show(); });
 	show();
 	$("line").focus();
