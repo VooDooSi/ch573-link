@@ -69,17 +69,22 @@ Lučko in tipko RST lahko izpustiš; vse se da nastaviti tudi [po USB](#brez-tip
 
 </details>
 
-## 2. Prevod firmwara
+## 2. Prenos firmwara
 
-1. Namesti Git, Python, make in RISC-V GCC, glej [namestitev ch32fun](https://github.com/cnlohr/ch32fun/wiki/Installation).
-2. Prenesi repozitorij s podmodulom:
+Namesti [Git](https://git-scm.com) in prenesi repozitorij s podmodulom:
 
-   ```powershell
-   git clone --recurse-submodules https://github.com/VooDooSi/ch573-link.git
-   cd ch573-link
-   ```
+```powershell
+git clone --recurse-submodules https://github.com/VooDooSi/ch573-link.git
+cd ch573-link
+```
 
-3. Prenesi knjižnico WCH za Bluetooth. Je zaprta, zato ni del repozitorija:
+Pripravljen firmware je [`dist/ch573-link.bin`](../dist/ch573-link.bin), za programator in za vmesnik. Nadaljuj s korakom 3.
+
+<details>
+<summary>Lasten prevod</summary>
+
+1. Namesti Python, make in RISC-V GCC, glej [namestitev ch32fun](https://github.com/cnlohr/ch32fun/wiki/Installation).
+2. Prenesi knjižnico WCH za Bluetooth. Je zaprta, zato ni del repozitorija:
 
    ```powershell
    python get_wch_ble.py
@@ -87,7 +92,10 @@ Lučko in tipko RST lahko izpustiš; vse se da nastaviti tudi [po USB](#brez-tip
 
    Skripta vzame paket CH573EVT 2.4 iz kopije na GitHubu in ga preveri. Če te kopije ni več, prenesi paket s strani
    [wch-ic.com](https://www.wch-ic.com) in poženi `python get_wch_ble.py CH573EVT.ZIP`.
-4. Poženi `make`. Rezultat je `firmware/main.bin`, za programator in za vmesnik.
+3. Poženi `make`. Rezultat je `firmware/main.bin`; `flash.ps1` potem vzame tega namesto pripravljenega.
+   `make dist` zamenja tudi pripravljenega.
+
+</details>
 
 ## 3. Nalaganje na modul
 
@@ -182,7 +190,7 @@ isto stran z diska, [`index.html`](../index.html). Programator mora imeti firmwa
 
 | Gumb na strani | |
 |---|---|
-| **Update programmer** | posodobi programator; prej na stran spusti `firmware/main.bin`. Vloga, ime in ključ ostanejo |
+| **Update programmer** | posodobi programator; prej na stran spusti `dist/ch573-link.bin`. Vloga, ime in ključ ostanejo |
 | **Start console** | kaže izpis čipa brez reseta; v vrstico spodaj lahko vpišeš besedilo zanj |
 | **Reset**, **Halt**, **Resume** | resetira, ustavi, nadaljuje čip |
 | **Chip info** | vrsta, ID in zaščita branja čipa |
@@ -219,8 +227,8 @@ Najprej nov firmware prevedi z `make`. Vloga, ime in ključ vedno ostanejo.
 |---|---|---|
 | USB | oba | na USB samo ta modul, nato `.\flash.ps1` |
 | Brskalnik | programator | [korak 6](#6-brezžično-iz-brskalnika), **Update programmer** |
-| Vmesnik, potreben [popravek](reference.md#patch-for-minichlink) | programator | `& $m -X ota:firmware/main.bin -- -C funprog` |
-| enako | sam vmesnik | `& $m -X ota-dongle:firmware/main.bin -- -C funprog` |
+| Vmesnik, potreben [popravek](reference.md#patch-for-minichlink) | programator | `& $m -X ota:dist/ch573-link.bin -- -C funprog` |
+| enako | sam vmesnik | `& $m -X ota-dongle:dist/ch573-link.bin -- -C funprog` |
 
 Po Bluetoothu traja približno pol minute. Če se prenos prekine, stari firmware dela naprej. Če nov firmware ne dela, poti nazaj ni: naloži ga
 po USB z držano tipko BOOT.

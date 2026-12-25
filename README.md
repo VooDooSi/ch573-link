@@ -30,7 +30,7 @@ You need:
 - a target with its own 3.3 V supply.
 
 1. Connect A12 and G to SWIO and GND of the target, and add the resistor: [wiring](docs/guide.md#1-wiring).
-2. Build the firmware: [`python get_wch_ble.py`, then `make`](docs/guide.md#2-build-the-firmware).
+2. Get this repository with the finished firmware, [`dist/ch573-link.bin`](docs/guide.md#2-get-the-firmware).
 3. Hold BOOT, plug in USB and run [`.\flash.ps1`](docs/guide.md#3-flash-the-module).
 4. Program the target: [`minichlink -C funprog -w main.bin flash -b`](docs/guide.md#4-use-it-over-usb).
 5. Go wireless: hold BOOT of the second module for 5 s, then hold RST on both for 2 s: [pairing](docs/guide.md#5-wireless-with-a-dongle).
@@ -56,6 +56,7 @@ The traffic over Bluetooth is authenticated but not encrypted, see [Security](do
 | | |
 |---|---|
 | `firmware/` | the firmware: `main.c`, `ble.c` programmer; `dongle.c`, `ble_central.c` dongle; `pair.c` buttons and pairing |
+| `dist/` | the finished firmware for both modules |
 | `common/` | USB, Bluetooth start, keys, settings, update |
 | `stub/` | the first 4 kB of the flash: starts the firmware and finishes an update |
 | `flash.ps1`, `pair.ps1` | flash a module; give it a name and key over USB |
@@ -72,4 +73,5 @@ The traffic over Bluetooth is authenticated but not encrypted, see [Security](do
 [ch570funprog](https://github.com/cnlohr/ch570funprog) (MIT, Copyright (c) 2026 cnlohr). The bootloader addresses in
 `common/isp_jump.h` were found by DeqingSun (`SimpleUsbCdc.c` in
 [arduino_core_ch32](https://github.com/DeqingSun/arduino_core_ch32)). The Bluetooth library of WCH is closed and not part of this
-repository; `get_wch_ble.py` [downloads it](docs/guide.md#2-build-the-firmware).
+repository; `get_wch_ble.py` [downloads it](docs/guide.md#2-get-the-firmware) for your own build.
+`dist/ch573-link.bin` contains it; WCH allows its use only on WCH chips.

@@ -97,7 +97,7 @@ progress::-webkit-progress-value { background: var(--mark); }
 <section class="row" id="programmer" aria-label="Programmer">
 	<h2 id="name">Programmer</h2>
 	<label id="drop">
-		<input id="file" type="file" accept=".bin" aria-label="Firmware of the programmer, main.bin">
+		<input id="file" type="file" accept=".bin" aria-label="Firmware of the programmer, ch573-link.bin">
 		<span id="caption"></span>
 		<span id="size"></span>
 	</label>
@@ -316,7 +316,7 @@ function appOf(image) {
 	const app = image.slice(SECTOR), padded = new Uint8Array(Math.ceil(app.length / 4) * 4).fill(0xff);
 	padded.set(app);
 	const text = new TextDecoder("latin1").decode(app);
-	if (!KINDS.every(kind => text.includes(kind))) throw new Error("This is not ch573-link firmware 1.1 or newer. Take firmware/main.bin.");
+	if (!KINDS.every(kind => text.includes(kind))) throw new Error("This is not ch573-link firmware 1.1 or newer. Take dist/ch573-link.bin.");
 	if (padded.length > APP_MAX) throw new Error("This file is too big for the programmer.");
 	return padded;
 }
@@ -412,7 +412,7 @@ const $ = id => document.getElementById(id);
 let link = null, app = null, busy = false, listening = null, typed = [];
 
 const kilobytes = bytes => (bytes / 1024).toFixed(1);
-function offer(name = "Drop main.bin here", size = "or choose a file") {
+function offer(name = "Drop ch573-link.bin here", size = "or choose a file") {
 	$("caption").textContent = name;
 	$("size").textContent = size;
 	$("progress").hidden = true;

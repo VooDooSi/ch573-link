@@ -3,6 +3,10 @@ all :
 	$(MAKE) -C stub
 	$(MAKE) -C firmware
 
+# The finished firmware of the repository.
+dist : all
+	cp firmware/main.bin dist/ch573-link.bin
+
 clean :
 	$(MAKE) -C stub clean
 	$(MAKE) -C firmware clean
@@ -15,4 +19,4 @@ test :
 	tests/test_x25519.exe
 	node tests/test_web.mjs
 
-.PHONY : all clean test
+.PHONY : all dist clean test

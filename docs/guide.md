@@ -69,17 +69,22 @@ The LED and the RST button may be left out; everything can also be set [over USB
 
 </details>
 
-## 2. Build the firmware
+## 2. Get the firmware
 
-1. Install Git, Python, make and a RISC-V GCC, see the [installation of ch32fun](https://github.com/cnlohr/ch32fun/wiki/Installation).
-2. Get this repository with its submodule:
+Install [Git](https://git-scm.com) and get this repository with its submodule:
 
-   ```powershell
-   git clone --recurse-submodules https://github.com/VooDooSi/ch573-link.git
-   cd ch573-link
-   ```
+```powershell
+git clone --recurse-submodules https://github.com/VooDooSi/ch573-link.git
+cd ch573-link
+```
 
-3. Get the Bluetooth library of WCH. It is closed, so it is not part of this repository:
+The finished firmware is [`dist/ch573-link.bin`](../dist/ch573-link.bin), for the programmer and for the dongle. Continue with step 3.
+
+<details>
+<summary>Build it yourself</summary>
+
+1. Install Python, make and a RISC-V GCC, see the [installation of ch32fun](https://github.com/cnlohr/ch32fun/wiki/Installation).
+2. Get the Bluetooth library of WCH. It is closed, so it is not part of this repository:
 
    ```powershell
    python get_wch_ble.py
@@ -87,7 +92,10 @@ The LED and the RST button may be left out; everything can also be set [over USB
 
    The script takes version 2.4 of the CH573EVT package from a copy on GitHub and checks it. If that copy is gone, download the package
    from [wch-ic.com](https://www.wch-ic.com) and run `python get_wch_ble.py CH573EVT.ZIP`.
-4. Run `make`. The result is `firmware/main.bin`, for the programmer and for the dongle.
+3. Run `make`. The result is `firmware/main.bin`; `flash.ps1` then takes it instead of the finished one.
+   `make dist` also replaces the finished one.
+
+</details>
 
 ## 3. Flash the module
 
@@ -181,7 +189,7 @@ open the same page from the disk, [`index.html`](../index.html). The programmer 
 
 | Button on the page | |
 |---|---|
-| **Update programmer** | first drop `firmware/main.bin` on the page. Role, name and key stay |
+| **Update programmer** | first drop `dist/ch573-link.bin` on the page. Role, name and key stay |
 | **Start console** | shows the output of the target without a reset; type text for it in the line below |
 | **Reset**, **Halt**, **Resume** | the target |
 | **Chip info** | kind, ID and read protection of the target |
@@ -218,8 +226,8 @@ First build the new firmware with `make`. Role, name and key stay every time.
 |---|---|---|
 | USB | both | only this module on USB, then `.\flash.ps1` |
 | Browser | programmer | [step 6](#6-wireless-from-the-browser), **Update programmer** |
-| Dongle, needs the [patch](reference.md#patch-for-minichlink) | programmer | `& $m -X ota:firmware/main.bin -- -C funprog` |
-| the same | the dongle itself | `& $m -X ota-dongle:firmware/main.bin -- -C funprog` |
+| Dongle, needs the [patch](reference.md#patch-for-minichlink) | programmer | `& $m -X ota:dist/ch573-link.bin -- -C funprog` |
+| the same | the dongle itself | `& $m -X ota-dongle:dist/ch573-link.bin -- -C funprog` |
 
 Over Bluetooth it takes about half a minute. If the transfer is interrupted, the old firmware goes on. There is no way back from new
 firmware that does not work: then flash it over USB with BOOT held.

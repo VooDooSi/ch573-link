@@ -1,11 +1,13 @@
-# Flashes firmware\main.bin to the CH573 programmer or dongle. A running module is sent to its bootloader first; otherwise hold
-# BOOT (PB22 to GND) while plugging in USB. Usage: .\flash.ps1 [other.bin]
+# Flashes the CH573 programmer or dongle with firmware\main.bin, your own build, or without one with dist\ch573-link.bin.
+# A running module is sent to its bootloader first; otherwise hold BOOT (PB22 to GND) while plugging in USB.
+# Usage: .\flash.ps1 [other.bin]
 # A new module is a programmer; minichlink -X role:dongle -- -C funprog makes it a dongle.
 param([string]$Image = "$PSScriptRoot\firmware\main.bin")
+if (-not $PSBoundParameters.ContainsKey('Image') -and -not (Test-Path $Image)) { $Image = "$PSScriptRoot\dist\ch573-link.bin" }
 
 $ErrorActionPreference = 'Stop'
 $minichlink = (Resolve-Path "$PSScriptRoot\ch32fun\minichlink\minichlink.exe").Path
-if (-not (Test-Path $Image)) { throw "$Image not found. Build it first: make" }
+if (-not (Test-Path $Image)) { throw "$Image not found." }
 $Image = (Resolve-Path $Image).Path
 
 # Through cmd: PowerShell 5.1 turns stderr of programs into errors. Without stdin minichlink cannot wait for a key.
