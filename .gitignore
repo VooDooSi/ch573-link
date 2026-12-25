@@ -1,0 +1,12 @@
+ch573-keys.conf
+main.bin
+main.elf
+main.hex
+main.lst
+main.map
+main_ext.bin
+tests/*.exe
+__pycache__/
+
+# closed library of WCH, see docs/guide.md, 2
+common/wch_ble/

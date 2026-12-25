@@ -1,0 +1,403 @@
+--- a/minichlink/minichlink.c
++++ b/minichlink/minichlink.c
+@@ -11,7 +11,9 @@
+ #include "cmdserver.h"
+ #include "terminalhelp.h"
+ #include "minichlink.h"
++#define _write ch32fun_write // clashes with io.h of LLVM-MinGW
+ #include "../ch32fun/ch32fun.h"
++#undef _write
+ #include "chips.h"
+ #include "ch5xx.h"
+ 
+@@ -175,7 +177,8 @@
+ 		}
+ 	}
+ 
+-	if( !hints.programmer_serial_number )
++	// The variables name a WCH-LinkE.
++	if( !hints.programmer_serial_number && ( !hints.specific_programmer || strcmp( hints.specific_programmer, "linke" ) == 0 ) )
+ 	{
+ 		const char * env_serial = getenv( "MINICHLINK_programmer_serial_number" );
+ 		if( !env_serial || !env_serial[0] )
+@@ -825,7 +828,9 @@
+ 					}
+ 				}
+ 
+-				if( iss->target_chip_type != CHIP_CH570 || iss->current_area == RAM_AREA )
++				// The watchdog of a running program goes on while the core is halted. It resets the chip in the middle of the
++				// read, which then returns the same word to the end without an error. After a reset it is off.
++				if( iss->current_area != PROGRAM_AREA && iss->current_area != BOOTLOADER_AREA && iss->current_area != OPTIONS_AREA )
+ 				{
+ 					if( MCF.HaltMode ) MCF.HaltMode( dev, HALT_MODE_HALT_BUT_NO_RESET ); //No need to reboot.
+ 				}
+@@ -3161,6 +3166,8 @@
+ 		// MCF.WriteReg32( dev, DMCONTROL, 0x00000001 ); // Clear Halt Request.  This is recommended, but not doing it seems more stable.
+ 		// Sometimes, even if the processor is halted but the MSB is clear, it will spuriously start?
+ 		MCF.FlushLLCommands( dev );
++		// The reset cleared the program buffer: a read or write sequence from before must not go on as if it was there.
++		if( mode == HALT_MODE_HALT_AND_RESET && MCF.VoidHighLevelState ) MCF.VoidHighLevelState( dev );
+ 		iss->clock_set = 0;
+ 		break;
+ 	case HALT_MODE_REBOOT:
+--- a/minichlink/pgm-b003fun.c
++++ b/minichlink/pgm-b003fun.c
+@@ -5,7 +5,9 @@
+ #include <stdlib.h>
+ #include <stdio.h>
+ #include "chips.h"
++#define _write ch32fun_write // clashes with io.h of LLVM-MinGW
+ #include "../ch32fun/ch32fun.h"
++#undef _write
+ 
+ // #define DEBUG_B003
+ 
+--- a/minichlink/pgm-esp32s2-ch32xx.c
++++ b/minichlink/pgm-esp32s2-ch32xx.c
+@@ -1,12 +1,16 @@
+ #ifdef _WIN32
+ #include <winsock2.h>
+ #include <iphlpapi.h>	
++#include <fcntl.h>
++#include <io.h>
+ #define sleep(x) Sleep(x * 1000)
+ #else
+ #include <netdb.h>
+ #include <ifaddrs.h>
+ #include <net/if.h>
+ #include <sys/time.h>
++#include <sys/select.h>
++#include <unistd.h>
+ #endif
+ 
+ #include <stdint.h>
+@@ -219,10 +223,10 @@
+ 	for( i = 0; i < iss->nr_registers_for_debug; i++ )
+ 	{
+ 		ESPWriteReg32( dev, DMCOMMAND, 0x00220000 | 0x1000 | i ); // Read xN into DATA0.
+-		Write1( eps, (DMDATA0<<1) | 0 );
++		Write1( eps, ( DMDATA0 - ( (eps->dev_version >> 8) > 4 ) ) << 1 ); // as in ESPReadReg32
+ 	}
+ 	ESPWriteReg32( dev, DMCOMMAND, 0x00220000 | 0x7b1 ); // Read xN into DATA0.
+-	Write1( eps, (DMDATA0<<1) | 0 );
++	Write1( eps, ( DMDATA0 - ( (eps->dev_version >> 8) > 4 ) ) << 1 ); // as in ESPReadReg32
+ 	eps->replysize = iss->nr_registers_for_debug;
+ 	ESPFlushLLCommands( eps );
+ 	if( eps->replylen != (iss->nr_registers_for_debug+1)*5 )
+@@ -358,6 +362,9 @@
+ 		pos += read_len;
+ 	}
+ 
++	// The programmer reads one word ahead. Past the end of a memory that faults, and the next read would fail.
++	MCF.WriteReg32( dev, DMABSTRACTCS, 0x00000700 );
++
+ 	return 0;
+ }
+ 
+@@ -741,9 +748,203 @@
+ 	return 0;
+ }
+ 
++static uint32_t OTARotate( uint32_t x, int n ) { return x >> n | x << ( 32 - n ); }
++
++static void OTASHA256( const uint8_t * data, uint32_t len, uint8_t * out )
++{
++	uint32_t h[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 }, w[64];
++	static const uint32_t k[64] = {
++		0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
++		0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
++		0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
++		0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
++		0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
++		0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
++		0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
++		0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2 };
++	uint32_t total = ( len + 9 + 63 ) / 64 * 64;
++	for( uint32_t at = 0; at < total; at += 64 )
++	{
++		for( int i = 0; i < 16; i++ )
++		{
++			w[i] = 0;
++			for( uint32_t j = at + 4 * i; j < at + 4 * i + 4; j++ )
++			{
++				uint64_t bits = (uint64_t)len * 8;
++				uint8_t b = j < len ? data[j] : j == len ? 0x80 : j >= total - 8 ? (uint8_t)( bits >> ( 8 * ( total - 1 - j ) ) ) : 0;
++				w[i] = w[i] << 8 | b;
++			}
++		}
++		for( int i = 16; i < 64; i++ )
++			w[i] = w[i - 16] + ( OTARotate( w[i - 15], 7 ) ^ OTARotate( w[i - 15], 18 ) ^ w[i - 15] >> 3 ) + w[i - 7] +
++			       ( OTARotate( w[i - 2], 17 ) ^ OTARotate( w[i - 2], 19 ) ^ w[i - 2] >> 10 );
++		uint32_t v[8];
++		memcpy( v, h, sizeof( v ) );
++		for( int i = 0; i < 64; i++ )
++		{
++			uint32_t t1 = v[7] + ( OTARotate( v[4], 6 ) ^ OTARotate( v[4], 11 ) ^ OTARotate( v[4], 25 ) ) + ( ( v[4] & v[5] ) ^ ( ~v[4] & v[6] ) ) + k[i] + w[i];
++			uint32_t t2 = ( OTARotate( v[0], 2 ) ^ OTARotate( v[0], 13 ) ^ OTARotate( v[0], 22 ) ) + ( ( v[0] & v[1] ) ^ ( v[0] & v[2] ) ^ ( v[1] & v[2] ) );
++			memmove( v + 1, v, 7 * sizeof( v[0] ) );
++			v[4] += t1;
++			v[0] = t1 + t2;
++		}
++		for( int i = 0; i < 8; i++ ) h[i] += v[i];
++	}
++	for( int i = 0; i < 32; i++ ) out[i] = h[i / 4] >> ( 24 - 8 * ( i % 4 ) );
++}
++
++// New firmware for a ch573-link programmer (code 0xf0) or its dongle (0xf4): the image without its first sector, the boot stub.
++static int OTAUpdate( void * dev, const char * name, int code )
++{
++	struct ESP32ProgrammerStruct * eps = (struct ESP32ProgrammerStruct *)dev;
++	static const char * const errors[] = { "", "wrong size", "a part is missing", "flash error", "the image arrived damaged", "this image is for the other kind of device" };
++	FILE * f = fopen( name, "rb" );
++	if( !f )
++	{
++		fprintf( stderr, "Error: can't open \"%s\"\n", name );
++		exit( 1 );
++	}
++	static uint8_t image[448 * 1024 + 4];
++	int size = fread( image, 1, sizeof( image ), f );
++	fclose( f );
++	if( size <= 4096 || size > 448 * 1024 )
++	{
++		fprintf( stderr, "Error: this is not a ch573-link image\n" );
++		exit( 1 );
++	}
++	while( size & 3 ) image[size++] = 0xff;
++	const uint8_t * app = image + 4096;
++	int len = size - 4096;
++	uint8_t hash[32];
++	OTASHA256( app, len, hash );
++
++	const int part = 224;
++	for( int step = 0, at = 0; step < 3; )
++	{
++		Write2LE( eps, 0xfe | ( code + step ) << 8 );
++		if( step == 0 )
++		{
++			Write4LE( eps, len );
++			for( int i = 0; i < 32; i++ ) Write1( eps, hash[i] );
++		}
++		else if( step == 1 )
++		{
++			int n = len - at < part ? len - at : part;
++			Write4LE( eps, at );
++			Write1( eps, n );
++			for( int i = 0; i < n; i++ ) Write1( eps, app[at + i] );
++			at += n;
++		}
++		else Write4LE( eps, 0 ), Write1( eps, 0 );
++		eps->replysize = 2;
++		ESPFlushLLCommands( dev );
++		if( eps->replylen != 1 || eps->replybuffer.data[0] )
++		{
++			int e = eps->replylen == 1 ? eps->replybuffer.data[0] : -1;
++			fprintf( stderr, "\nError: update failed at %d of %d bytes: %s. The old firmware stays.\n", at, len,
++				e < 0 ? "no answer (not connected, or its firmware is too old for this)" : e < 6 ? errors[e] : "unknown error" );
++			exit( 1 );
++		}
++		if( step == 1 )
++		{
++			fprintf( stderr, "\r%d / %d", at, len );
++			if( at < len ) continue;
++		}
++		step++;
++	}
++	fprintf( stderr, "\nUpdate accepted, the device restarts with it.\n" );
++	exit( 0 ); // it does not answer any more
++}
++
++static int ESPResetInterface( void * dev );
++int ESPPollTerminal( void * dev, uint8_t * buffer, int maxlen, uint32_t leaveflagA, int leaveflagB );
++
++static void WaitMS( int ms )
++{
++#ifdef _WIN32
++	Sleep( ms );
++#else
++	usleep( ms * 1000 );
++#endif
++}
++
++// Up to max bytes that wait on stdin, a pipe; -1 when its other end is closed.
++static int PipeInput( uint8_t * to, int max )
++{
++#ifdef _WIN32
++	HANDLE in = GetStdHandle( STD_INPUT_HANDLE );
++	DWORD waiting = 0, got = 0;
++	if( !PeekNamedPipe( in, 0, 0, 0, &waiting, 0 ) ) return -1;
++	if( !waiting ) return 0;
++	return ReadFile( in, to, waiting < max ? waiting : max, &got, 0 ) ? (int)got : -1;
++#else
++	fd_set set;
++	struct timeval now = { 0, 0 };
++	FD_ZERO( &set );
++	FD_SET( 0, &set );
++	if( select( 1, &set, 0, 0, &now ) <= 0 ) return 0;
++	int got = read( 0, to, max );
++	return got > 0 ? got : -1;
++#endif
++}
++
++// The terminal for another program, over stdin and stdout, until stdin closes. Unlike -T it does not reset the target.
++static int PipeConsole( void * dev )
++{
++	extern int DefaultPollTerminal( void * dev, uint8_t * buffer, int maxlen, uint32_t leaveflagA, int leaveflagB );
++	uint8_t buffer[256], typed[3];
++	uint32_t input = 0; // up to 3 characters on the way to the target
++	int failed = 0;
++	if( ESPResetInterface( dev ) )
++	{
++		fprintf( stderr, "Could not communicate with chip.\n" );
++		exit( 1 );
++	}
++#ifdef _WIN32
++	_setmode( _fileno( stdout ), _O_BINARY );
++#endif
++	printf( "Console started\n" ); // the output of the target follows
++	fflush( stdout );
++	while( 1 )
++	{
++		if( !input )
++		{
++			int n = PipeInput( typed, 3 );
++			if( n < 0 ) return 0;
++			for( int i = 0; i < n; i++ ) input |= (uint32_t)typed[i] << ( 8 * i + 8 );
++			if( n ) input |= n + 4;
++		}
++		// The programmer's own poll is faster, but does not tell whether the target took the input.
++		int r = input ? DefaultPollTerminal( dev, buffer, sizeof( buffer ), input, 0 ) : ESPPollTerminal( dev, buffer, sizeof( buffer ), 0, 0 );
++		if( r < -5 )
++		{
++			// One bad transfer, or the target was reset or lost its power.
++			if( ++failed == 20 )
++			{
++				fprintf( stderr, "Could not communicate with chip.\n" );
++				exit( 1 );
++			}
++			WaitMS( 50 );
++			ESPResetInterface( dev );
++			continue;
++		}
++		failed = 0;
++		if( r ) input = 0;
++		if( r > 0 )
++		{
++			fwrite( buffer, r, 1, stdout );
++			fflush( stdout );
++		}
++		else WaitMS( 5 );
++	}
++}
++
+ int ESPVendorCommand( void * dev, const char * cmd )
+ {
++	if( strcmp( cmd, "console" ) == 0 ) return PipeConsole( dev );
+ 	struct ESP32ProgrammerStruct * eps = (struct ESP32ProgrammerStruct *)dev;
++	if( strncmp( cmd, "ota:", 4 ) == 0 ) return OTAUpdate( dev, cmd + 4, 0xf0 );
++	if( strncmp( cmd, "ota-dongle:", 11 ) == 0 ) return OTAUpdate( dev, cmd + 11, 0xf4 );
+ 	char command[10] = { 0 };
+ 	char tbuf[10] = { 0 };
+ 	int fields[10];
+@@ -769,7 +970,6 @@
+ 		if( c == ':' || c == '\0' )
+ 		{
+ 			fields[f++] = SimpleReadNumberInt( tbuf,  0 );
+-			puts( tbuf );
+ 			if( f == 10 ) break; 
+ 			tbuf[0] = 0;
+ 			i = 0;
+@@ -816,11 +1016,17 @@
+ 			fprintf( stderr, "Vendor command is too long\n" );
+ 			return -1;
+ 		}
+-		fprintf( stderr, "Got Custom Vendor Command: \"%s\"\n", cmd_orig );
++		fprintf( stderr, "Got Custom Vendor Command: \"%s\"\n", command ); // the rest can be a key
+ 		Write2LE( dev, 0xeefe );
+ 		Write2LE( dev, len );
+ 		for( int i = 0; i < len; i++) Write1( dev, cmd_orig[i] );
++		eps->replysize = 250;
+ 		ESPFlushLLCommands( dev );
++		if( eps->replylen > 0 && eps->replylen <= 250 )
++		{
++			printf( "Reply: %.*s\n", (int)eps->replylen, (const char *)eps->replybuffer.data );
++			if( strncmp( (const char *)eps->replybuffer.data, "ERROR", 5 ) == 0 ) exit( 1 );
++		}
+ 	}
+ 	return 0;
+ }
+@@ -838,7 +1044,7 @@
+ 	eps->replysize = eps->replybuffersize;
+ 	ESPFlushLLCommands( dev );
+ 
+-	int rlen = eps->replybuffer.header[0];
++	int rlen = eps->replylen; // header[0] is the length only for HID
+ 	if( rlen < 1 ) return -8;
+ 
+ #if 0
+@@ -1946,6 +2152,33 @@
+ 	return 0;
+ }
+ 
++// The CH570 / CH573 programmer (or dongle) with this USB serial number. "573" is also the one "573-a1b2c3", if there is only one:
++// with several it must be clear which chip is written.
++static hid_device * OpenBySerial( const char * wanted )
++{
++	const int len = strlen( wanted );
++	wchar_t serial[64] = { 0 }, first[64] = { 0 };
++	for( int i = 0; i < 63 && wanted[i]; i++ ) serial[i] = wanted[i];
++	hid_device * hd = hid_open( 0x1209, 0x570f, serial );
++	if( hd ) return hd;
++	struct hid_device_info * all = hid_enumerate( 0x1209, 0x570f );
++	for( struct hid_device_info * d = all; d && len < 63; d = d->next )
++	{
++		const wchar_t * s = d->serial_number;
++		if( !s || wcsncmp( s, serial, len ) || ( s[len] && s[len] != '-' ) || !wcscmp( s, first ) ) continue;
++		if( first[0] )
++		{
++			fprintf( stderr, "Error: more than one programmer %s: %ls and %ls. Name the one you mean.\n", wanted, first, s );
++			hid_free_enumeration( all );
++			return 0;
++		}
++		wcsncpy( first, s, 63 );
++	}
++	hid_free_enumeration( all );
++	if( first[0] ) hd = hid_open( 0x1209, 0x570f, first );
++	return hd;
++}
++
+ void * TryInit_ESP32S2CHFUN(const init_hints_t * init_hints)
+ {
+ 	struct ESP32ProgrammerStruct * eps = malloc( sizeof( struct ESP32ProgrammerStruct ) );
+@@ -1986,8 +2219,21 @@
+ 		eps->commandbuffer.header = eps->commandbuffer.hid.header;
+ 		eps->replybuffer.header = eps->replybuffer.hid.header;
+ 		hid_init();
+-		hid_device * hd = hid_open( 0x303a, 0x4004, L"s2-ch32xx-pgm-v0"); // third parameter is "serial"
+-		if( hd )
++		hid_device * hd = 0;
++		if( init_hints && init_hints->programmer_serial_number && init_hints->specific_programmer && !strcmp( init_hints->specific_programmer, "funprog" ) )
++		{
++			// -l: this CH570 / CH573 programmer (or its dongle) and no other
++			hd = OpenBySerial( init_hints->programmer_serial_number );
++			if( !hd )
++			{
++				free( eps );
++				return 0;
++			}
++			eps->commandbuffersize = 255;
++			eps->replybuffersize = 255;
++			eps->programmer_type = PROGRAMMER_TYPE_CH570;
++		}
++		else if( !!( hd = hid_open( 0x303a, 0x4004, L"s2-ch32xx-pgm-v0") ) ) // third parameter is "serial"
+ 		{
+ 			eps->commandbuffersize = 255;
+ 			eps->replybuffersize = 255;
+@@ -2075,7 +2321,7 @@
+ 		{
+ 			char buff[256];
+ 			const char *p = strstr(init_hints->serial_port+2, "://");
+-			sscanf(p ? p + 3 : init_hints->serial_port+2, "%255[^:/?#]", buff);
++			sscanf(p ? p + 3 : init_hints->serial_port+2, "%255[^/?#]", buff);
+ 			host = malloc(strlen(buff)+9);
+ 			sprintf(host, "ws://%s/ws", buff);
+ 			// fprintf(stderr, "%s\n%s\n", init_hints->serial_port+2, host);
